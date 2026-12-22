@@ -22,12 +22,24 @@ export class X402PaymentHandler {
     };
 
     for (const part of parts) {
+      if (!part.includes("=")) continue;
       const [key, val] = part.split("=").map((v) => v.trim().replace(/^"|"$/g, ""));
+      if (!key || val === undefined || val === "") continue;
       if (key === "payee") result.payee = val;
-      if (key === "amount") result.amount = BigInt(val);
+      if (key === "amount") {
+        // Guard against malformed numeric values (e.g. non-integer or empty) instead of throwing.
+        try {
+          result.amount = BigInt(val);
+        } catch {
+          continue;
+        }
+      }
       if (key === "token") result.tokenAddress = val;
       if (key === "nonce") result.nonce = val;
-      if (key === "expiry") result.expiry = parseInt(val, 10);
+      if (key === "expiry") {
+        const parsed = parseInt(val, 10);
+        if (!Number.isNaN(parsed)) result.expiry = parsed;
+      }
     }
 
     return result as X402PaymentRequirement;
