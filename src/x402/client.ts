@@ -11,7 +11,10 @@ export class X402PaymentHandler {
   }
 
   /**
-   * Parse WWW-Authenticate header from HTTP 402 Payment Required response
+   * Parse WWW-Authenticate header from HTTP 402 Payment Required response.
+   *
+   * Edge case: an empty or malformed header returns the default scheme/chain/network
+   * with no payee/amount/expiry populated rather than throwing.
    */
   public parseChallenge(headerValue: string): X402PaymentRequirement {
     const parts = headerValue.split(",").map((s) => s.trim());
