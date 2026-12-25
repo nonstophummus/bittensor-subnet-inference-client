@@ -11,6 +11,17 @@ export class X402PaymentHandler {
   }
 
   /**
+   * Parse a single `key=value` challenge segment, returning null when the
+   * segment is malformed or has an empty value.
+   */
+  private parseKeyValue(part: string): { key: string; val: string } | null {
+    if (!part.includes("=")) return null;
+    const [key, val] = part.split("=").map((v) => v.trim().replace(/^"|"$/g, ""));
+    if (!key || val === undefined || val === "") return null;
+    return { key, val };
+  }
+
+  /**
    * Parse WWW-Authenticate header from HTTP 402 Payment Required response.
    *
    * Edge case: an empty or malformed header returns the default scheme/chain/network
@@ -25,9 +36,9 @@ export class X402PaymentHandler {
     };
 
     for (const part of parts) {
-      if (!part.includes("=")) continue;
-      const [key, val] = part.split("=").map((v) => v.trim().replace(/^"|"$/g, ""));
-      if (!key || val === undefined || val === "") continue;
+      const parsed = this.parseKeyValue(part);
+      if (!parsed) continue;
+      const { key, val } = parsed;
       if (key === "payee") result.payee = val;
       if (key === "amount") {
         // Guard against malformed numeric values (e.g. non-integer or empty) instead of throwing.
@@ -40,8 +51,8 @@ export class X402PaymentHandler {
       if (key === "token") result.tokenAddress = val;
       if (key === "nonce") result.nonce = val;
       if (key === "expiry") {
-        const parsed = parseInt(val, 10);
-        if (!Number.isNaN(parsed)) result.expiry = parsed;
+        const parsedExpiry = parseInt(val, 10);
+        if (!Number.isNaN(parsedExpiry)) result.expiry = parsedExpiry;
       }
     }
 
