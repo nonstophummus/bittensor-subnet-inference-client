@@ -119,8 +119,12 @@ export class X402PaymentHandler {
    * @returns `true` when the receipt passes all checks, otherwise `false`.
    */
   public verifyReceipt(receipt: X402Receipt, req: X402PaymentRequirement): boolean {
+    // Guard against missing or malformed fields before dereferencing them.
+    if (typeof receipt.payee !== "string" || typeof req.payee !== "string") return false;
     if (receipt.payee.toLowerCase() !== req.payee.toLowerCase()) return false;
+    if (receipt.amount === undefined || req.amount === undefined) return false;
     if (receipt.amount < req.amount) return false;
+    if (typeof req.expiry !== "number" || !Number.isFinite(req.expiry)) return false;
     if (Date.now() > req.expiry) return false;
     return Boolean(receipt.signature && receipt.signature.length > 0);
   }
