@@ -126,6 +126,8 @@ export class X402PaymentHandler {
     if (receipt.amount < req.amount) return false;
     if (typeof req.expiry !== "number" || !Number.isFinite(req.expiry)) return false;
     if (Date.now() > req.expiry) return false;
-    return Boolean(receipt.signature && receipt.signature.length > 0);
+    // Edge case: a non-string signature (e.g. object or number) must fail rather than be coerced.
+    if (typeof receipt.signature !== "string") return false;
+    return receipt.signature.length > 0;
   }
 }
