@@ -9,6 +9,15 @@ import { X402PaymentHandler } from "../x402/client";
  * Tracks inference operation records in memory and computes a SHA-256 digest
  * of each payload for later verification. Records are marked `VERIFIED` when
  * a valid x402 receipt is supplied, otherwise `PENDING`.
+ *
+ * Record lifecycle:
+ * - `PENDING`: operation recorded without a receipt; digest is stored for
+ *   later verification.
+ * - `VERIFIED`: operation recorded with an x402 receipt proving payment or
+ *   verification.
+ *
+ * Records are held only in memory (a `Map` keyed by operation ID) and are not
+ * persisted across process restarts.
  */
 export class BittensorSubnetInferenceClient {
   private readonly config: AgentConfig;
@@ -28,6 +37,9 @@ export class BittensorSubnetInferenceClient {
 
   /**
    * Logs client initialization details for the configured agent.
+   *
+   * Emits a single console line containing the agent ID and the Kite Network
+   * chain ID so operators can confirm which agent the client is bound to.
    */
   public initialize(): void {
     console.log(`[BittensorSubnetInferenceClient] Initialized for agent ${this.config.agentId} on Kite Network (chainId: 2368)`);
@@ -40,9 +52,23 @@ export class BittensorSubnetInferenceClient {
    * serialized payload, and records the operation as `VERIFIED` if a receipt
    * is provided, or `PENDING` otherwise.
    *
+   * The payload is serialized with `JSON.stringify` before hashing, so the
+   * digest reflects the JSON representation of the payload (key ordering and
+   * omitted `undefined` values included). The resulting record is stored in
+   * memory under the generated operation ID and returned to the caller.
+   *
    * @param payload - Arbitrary operation payload to hash and record.
    * @param receipt - Optional x402 receipt proving payment/verification.
-   * @returns The newly created execution record.
+   * @returns The newly created execution record, including its generated ID,
+   *   status, timestamp, payload digest, and optional receipt.
+   *
+   * @example
+   * ```ts
+   * const record = client.processOperation({ prompt: "hello" });
+   * // record.status === "PENDING"
+   * const verified = client.processOperation({ prompt: "hello" }, receipt);
+   * // verified.status === "VERIFIED"
+   * ```
    */
   public processOperation(payload: Record<string, unknown>, receipt?: X402Receipt): ExecutionRecord {
     const id = `op_${crypto.randomBytes(8).toString("hex")}`;
@@ -64,6 +90,9 @@ export class BittensorSubnetInferenceClient {
   /**
    * Looks up a previously stored execution record by its operation ID.
    *
+   * Performs an in-memory lookup only; records from previous process runs are
+   * not available.
+   *
    * @param id - Operation ID returned by {@link processOperation}.
    * @returns The matching record, or `undefined` if none exists.
    */
@@ -73,6 +102,10 @@ export class BittensorSubnetInferenceClient {
 
   /**
    * Returns aggregate telemetry counts across all stored execution records.
+   *
+   * Counts every in-memory record and how many of them are marked `VERIFIED`.
+   * `PENDING` records are included in `totalRecords` but not in
+   * `verifiedCount`.
    *
    * @returns Total number of records and how many are marked `VERIFIED`.
    */
