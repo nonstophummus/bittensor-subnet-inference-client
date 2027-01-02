@@ -61,6 +61,7 @@ export class BittensorSubnetInferenceClient {
    * @param receipt - Optional x402 receipt proving payment/verification.
    * @returns The newly created execution record, including its generated ID,
    *   status, timestamp, payload digest, and optional receipt.
+   * @throws {TypeError} If `payload` is not a non-null plain object.
    *
    * @example
    * ```ts
@@ -71,8 +72,15 @@ export class BittensorSubnetInferenceClient {
    * ```
    */
   public processOperation(payload: Record<string, unknown>, receipt?: X402Receipt): ExecutionRecord {
+    if (payload === null || typeof payload !== "object" || Array.isArray(payload)) {
+      throw new TypeError("processOperation requires a non-null object payload");
+    }
+
     const id = `op_${crypto.randomBytes(8).toString("hex")}`;
     const payloadStr = JSON.stringify(payload);
+    if (payloadStr === undefined) {
+      throw new TypeError("processOperation payload could not be serialized to JSON");
+    }
     const digest = crypto.createHash("sha256").update(payloadStr).digest("hex");
 
     const record: ExecutionRecord = {
